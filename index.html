@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>B-Roll Engine</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FAFAF7;
+    --panel:#FFFFFF;
+    --panel-soft:#F3F2ED;
+    --line:#E7E4DC;
+    --ink:#1C1B18;
+    --muted:#767267;
+    --teal:#0E6E5C;
+    --teal-deep:#0A5346;
+    --coral:#E2582E;
+    --coral-soft:#FBE6DD;
+    --serif:'Fraunces',Georgia,serif;
+    --sans:'Inter',system-ui,sans-serif;
+    --mono:'IBM Plex Mono','Courier New',monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);}
+  .wrap{max-width:880px;margin:0 auto;padding:36px 20px 90px;}
+
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:var(--teal);font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+  .eyebrow::before{content:'';width:16px;height:2px;background:var(--coral);display:inline-block;}
+  h1{font-family:var(--serif);font-size:34px;font-weight:600;letter-spacing:-0.01em;margin:0 0 8px;line-height:1.1;}
+  .sub{color:var(--muted);font-size:14.5px;margin:0 0 30px;max-width:520px;line-height:1.5;}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;margin-bottom:18px;}
+  .panel-head{display:flex;align-items:baseline;gap:10px;margin-bottom:18px;}
+  .step-num{font-family:var(--mono);font-size:12px;color:var(--panel);background:var(--ink);width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;}
+  .panel-title{font-size:14px;font-weight:600;letter-spacing:0.01em;}
+  .panel-desc{font-size:12.5px;color:var(--muted);margin-left:auto;}
+
+  label.field{display:block;margin-bottom:16px;}
+  label.field:last-child{margin-bottom:0;}
+  label.field .lbl{display:block;font-size:12.5px;color:var(--muted);margin-bottom:7px;font-weight:500;}
+  input[type=text],input[type=password],textarea,select{
+    width:100%;background:var(--panel-soft);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:11px 13px;font-family:var(--sans);font-size:14px;
+  }
+  textarea{font-family:var(--mono);font-size:13px;min-height:150px;resize:vertical;line-height:1.55;}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--teal);background:#fff;}
+  .row{display:flex;gap:14px;flex-wrap:wrap;}
+  .row > *{flex:1;min-width:150px;}
+
+  .stat{background:var(--panel-soft);border:1px solid var(--line);border-radius:8px;padding:11px 13px;}
+  .stat .lbl{font-size:12.5px;color:var(--muted);margin-bottom:2px;}
+  .stat .val{font-family:var(--mono);font-size:18px;font-weight:600;color:var(--teal-deep);}
+  .stat .val small{font-family:var(--sans);font-size:11px;color:var(--muted);font-weight:400;}
+
+  .keybox{display:flex;gap:8px;align-items:center;}
+  .keybox input{flex:1;}
+  .status-dot{width:8px;height:8px;border-radius:50%;background:#D8D4C8;flex:none;}
+  .status-dot.ok{background:var(--teal);}
+  .status-dot.bad{background:var(--coral);}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.5;}
+  .hint a{color:var(--teal);}
+
+  button{font-family:var(--sans);font-size:13.5px;font-weight:600;border:none;border-radius:8px;padding:11px 20px;cursor:pointer;background:var(--ink);color:#fff;transition:filter .15s ease;}
+  button:hover{filter:brightness(1.25);}
+  button:disabled{background:#DEDBD1;color:#A9A59A;cursor:not-allowed;}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);}
+  button.ghost:hover{border-color:var(--teal);filter:none;}
+  button.primary{background:var(--teal);width:100%;padding:14px 20px;font-size:14.5px;}
+  button.primary:hover{background:var(--teal-deep);filter:none;}
+  button.accent{background:var(--coral);}
+  button.accent:hover{background:#C64A24;filter:none;}
+
+  .niche-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .niche{border:1.5px solid var(--line);border-radius:10px;padding:14px 8px;text-align:center;cursor:pointer;background:var(--panel-soft);transition:border-color .12s ease,background .12s ease;}
+  .niche .ic{font-size:20px;display:block;margin-bottom:6px;}
+  .niche .lb{font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:0.02em;}
+  .niche.active{border-color:var(--teal);background:#EAF5F1;}
+  .niche.active .lb{color:var(--teal-deep);}
+
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;}
+
+  #log{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:pre-wrap;margin-top:12px;line-height:1.7;max-height:120px;overflow-y:auto;background:var(--panel-soft);border-radius:8px;padding:10px 12px;display:none;}
+  #log.show{display:block;}
+  #log .ok{color:var(--teal-deep);}
+  #log .err{color:var(--coral);}
+
+  .process-panel{display:none;}
+  .process-panel.show{display:block;}
+  .steps4{display:flex;justify-content:space-between;position:relative;margin:18px 0 22px;}
+  .steps4::before{content:'';position:absolute;top:9px;left:9px;right:9px;height:2px;background:var(--line);z-index:0;}
+  .step4{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;}
+  .step4 .dot{width:18px;height:18px;border-radius:50%;background:var(--panel);border:2px solid var(--line);}
+  .step4.active .dot{border-color:var(--teal);background:var(--teal);}
+  .step4.done .dot{border-color:var(--teal-deep);background:var(--teal-deep);}
+  .step4 .lb{font-size:11px;color:var(--muted);text-align:center;font-weight:500;}
+  .step4.active .lb, .step4.done .lb{color:var(--ink);}
+  .progress-bar{height:4px;background:var(--panel-soft);border-radius:2px;overflow:hidden;}
+  .progress-bar .fill{height:100%;background:var(--teal);width:0%;transition:width .3s ease;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:6px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;}
+  .card video{width:100%;display:block;background:#000;aspect-ratio:16/9;object-fit:cover;}
+  .card .meta{padding:10px 12px;display:flex;flex-direction:column;gap:6px;}
+  .card .scene{font-family:var(--mono);font-size:10.5px;color:var(--coral);letter-spacing:0.05em;font-weight:600;}
+  .card .query{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .card a.dl{font-family:var(--mono);font-size:11px;color:var(--teal-deep);text-decoration:none;font-weight:600;}
+  .card a.dl:hover{text-decoration:underline;}
+  .card.failed .meta .query{color:var(--coral);}
+
+  footer{margin-top:34px;text-align:center;font-size:12px;color:var(--muted);}
+  footer .credit{font-family:var(--serif);font-size:13.5px;color:var(--ink);}
+  footer .credit span{color:var(--coral);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">AI B-Roll Engine</div>
+  <h1>Script to B-Roll, instantly.</h1>
+  <p class="sub">Paste your full script, pick a niche, and get a numbered ZIP of matched stock footage for every segment — no manual keyword lists.</p>
+
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-title">Pexels API Key</span>
+      <span class="panel-desc">stays in this browser only</span>
+    </div>
+    <div class="keybox">
+      <div class="status-dot" id="keyDot"></div>
+      <input type="password" id="apiKey" placeholder="Paste your Pexels API key">
+      <button class="ghost" id="toggleKey" type="button">show</button>
+      <button id="validateBtn" type="button">Submit</button>
+    </div>
+    <div class="hint" id="keyStatus">Never sent anywhere except api.pexels.com. Free key at <a href="https://www.pexels.com/api/" target="_blank">pexels.com/api</a>.</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="step-num">1</div>
+      <span class="panel-title">Choose Your Niche</span>
+      <span class="panel-desc">Biases search context</span>
+    </div>
+    <div class="niche-grid" id="nicheGrid">
+      <div class="niche active" data-niche="finance" data-bias="finance business money">💰<div class="lb">Finance</div></div>
+      <div class="niche" data-niche="tech" data-bias="technology computer digital">🤖<div class="lb">Tech / AI</div></div>
+      <div class="niche" data-niche="health" data-bias="health medical wellness">❤️<div class="lb">Health</div></div>
+      <div class="niche" data-niche="realestate" data-bias="real estate house home">🏠<div class="lb">Real Estate</div></div>
+      <div class="niche" data-niche="motivation" data-bias="motivation success inspiration">🔥<div class="lb">Motivation</div></div>
+      <div class="niche" data-niche="islamic" data-bias="mosque prayer islamic">🕌<div class="lb">Islamic</div></div>
+      <div class="niche" data-niche="education" data-bias="education school learning">📚<div class="lb">Education</div></div>
+      <div class="niche" data-niche="business" data-bias="business office corporate">💼<div class="lb">Business</div></div>
+      <div class="niche" data-niche="fitness" data-bias="fitness gym workout">💪<div class="lb">Fitness</div></div>
+      <div class="niche" data-niche="food" data-bias="food cooking kitchen">🍔<div class="lb">Food</div></div>
+      <div class="niche" data-niche="travel" data-bias="travel destination landscape">✈️<div class="lb">Travel</div></div>
+      <div class="niche" data-niche="general" data-bias="">🎬<div class="lb">General</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="step-num">2</div>
+      <span class="panel-title">Add Your Script</span>
+    </div>
+
+    <label class="field">
+      <span class="lbl">Video title / topic (optional — improves matching)</span>
+      <input type="text" id="videoTitle" placeholder="e.g. 5 Habits That Burn Fat Fast">
+    </label>
+
+    <label class="field">
+      <span class="lbl">Your script</span>
+      <textarea id="script" placeholder="Paste your full video script here..."></textarea>
+    </label>
+
+    <div class="row">
+      <label class="field">
+        <span class="lbl">Sentences per B-Roll</span>
+        <select id="sentencesPer">
+          <option value="1">1 sentence (max B-rolls)</option>
+          <option value="2" selected>2 sentences (recommended)</option>
+          <option value="3">3 sentences</option>
+          <option value="4">4 sentences (fewer B-rolls)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="lbl">Quality</span>
+        <select id="quality">
+          <option value="hd" selected>HD</option>
+          <option value="sd">SD (faster)</option>
+          <option value="uhd">UHD (slower)</option>
+        </select>
+      </label>
+      <div class="stat">
+        <div class="lbl">Estimated B-Rolls</div>
+        <div class="val" id="estimateVal">—</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="primary" id="runBtn" type="button" disabled>🚀 Collect B-Rolls</button>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <div class="panel process-panel" id="processPanel">
+    <div class="panel-head">
+      <span class="panel-title">Processing your script</span>
+      <span class="panel-desc" id="processDesc"></span>
+    </div>
+    <div class="steps4" id="steps4">
+      <div class="step4" data-step="split"><div class="dot"></div><div class="lb">Splitting Script</div></div>
+      <div class="step4" data-step="keywords"><div class="dot"></div><div class="lb">Extracting Keywords</div></div>
+      <div class="step4" data-step="fetch"><div class="dot"></div><div class="lb">Fetching B-Rolls</div></div>
+      <div class="step4" data-step="zip"><div class="dot"></div><div class="lb">Building ZIP</div></div>
+    </div>
+    <div class="progress-bar"><div class="fill" id="progressFill"></div></div>
+  </div>
+
+  <div id="results"></div>
+  <div class="toolbar" id="downloadRow" style="display:none;">
+    <button class="accent" id="zipBtn" type="button">⬇ Download All (.zip)</button>
+  </div>
+
+  <footer>
+    <div class="credit">Made by Shoaib Atif <span>♥</span></div>
+  </footer>
+
+</div>
+
+<script>
+const STOPWORDS = new Set(("a about above after again against all am an and any are aren't as at be because been before being below between both but by can't cannot could couldn't did didn't do does doesn't doing don't down during each few for from further had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how how's i i'd i'll i'm i've if in into is isn't it it's its itself let's me more most mustn't my myself no nor not of off on once only or other ought our ours ourselves out over own same shan't she she'd she'll she's should shouldn't so some such than that that's the their theirs them themselves then there there's these they they'd they'll they're they've this those through to too under until up very was wasn't we we'd we'll we're we've were weren't what what's when when's where where's which while who who's whom why why's with won't would wouldn't you you'd you'll you're you've your yours yourself yourselves your it's now also just like get gets getting one two three every much many").split(' '));
+
+let selectedNiche = { name: 'finance', bias: 'finance business money' };
+document.querySelectorAll('.niche').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.niche').forEach(n => n.classList.remove('active'));
+    el.classList.add('active');
+    selectedNiche = { name: el.dataset.niche, bias: el.dataset.bias };
+  });
+});
+
+function splitSentences(text){
+  const clean = text.replace(/\s+/g,' ').trim();
+  if(!clean) return [];
+  const matches = clean.match(/[^.!?]+[.!?]*/g);
+  return matches ? matches.map(s => s.trim()).filter(Boolean) : [];
+}
+
+function updateEstimate(){
+  const sentences = splitSentences(document.getElementById('script').value);
+  const per = parseInt(document.getElementById('sentencesPer').value, 10);
+  const count = sentences.length ? Math.ceil(sentences.length / per) : 0;
+  document.getElementById('estimateVal').innerHTML = count ? count + ' <small>groups</small>' : '—';
+  checkRunReady();
+}
+document.getElementById('script').addEventListener('input', updateEstimate);
+document.getElementById('sentencesPer').addEventListener('change', updateEstimate);
+
+function extractKeywords(chunk, maxWords){
+  const words = chunk.toLowerCase().replace(/[^a-z0-9\s']/g,' ').split(/\s+/).filter(Boolean);
+  const seen = new Set();
+  const picked = [];
+  for(const w of words){
+    if(w.length < 3) continue;
+    if(STOPWORDS.has(w)) continue;
+    if(seen.has(w)) continue;
+    seen.add(w);
+    picked.push(w);
+    if(picked.length >= maxWords) break;
+  }
+  return picked;
+}
+
+function buildQuery(chunk, niche){
+  const kws = extractKeywords(chunk, 6);
+  let query = kws.slice(0, 5).join(' ');
+  if(!query.trim()) query = niche.bias || 'lifestyle background';
+  else if(niche.bias) query += ' ' + niche.bias.split(' ')[0];
+  return query.trim();
+}
+
+// --- API key validation ---
+const apiKeyInput = document.getElementById('apiKey');
+const keyDot = document.getElementById('keyDot');
+const toggleKey = document.getElementById('toggleKey');
+const validateBtn = document.getElementById('validateBtn');
+const keyStatus = document.getElementById('keyStatus');
+const runBtn = document.getElementById('runBtn');
+let keyValidated = false;
+
+toggleKey.addEventListener('click', () => {
+  const hidden = apiKeyInput.type === 'password';
+  apiKeyInput.type = hidden ? 'text' : 'password';
+  toggleKey.textContent = hidden ? 'hide' : 'show';
+});
+
+apiKeyInput.addEventListener('input', () => {
+  keyDot.className = 'status-dot';
+  keyValidated = false;
+  checkRunReady();
+});
+
+function checkRunReady(){
+  const hasScript = splitSentences(document.getElementById('script').value).length > 0;
+  runBtn.disabled = !(keyValidated && hasScript);
+}
+
+validateBtn.addEventListener('click', async () => {
+  const apiKey = apiKeyInput.value.trim();
+  if(!apiKey){ keyStatus.textContent = 'Paste a key first.'; keyStatus.style.color = 'var(--coral)'; return; }
+  validateBtn.disabled = true;
+  validateBtn.textContent = 'checking...';
+  keyStatus.style.color = 'var(--muted)';
+  keyStatus.textContent = 'Checking key against Pexels...';
+  try {
+    const res = await fetch('https://api.pexels.com/videos/search?query=nature&per_page=1', { headers: { Authorization: apiKey } });
+    if(res.status === 401 || res.status === 403){
+      keyDot.className = 'status-dot bad';
+      keyStatus.style.color = 'var(--coral)';
+      keyStatus.textContent = 'Key rejected. Double-check you copied the full key with no extra spaces.';
+      keyValidated = false;
+    } else if(!res.ok){
+      keyDot.className = 'status-dot bad';
+      keyStatus.style.color = 'var(--coral)';
+      keyStatus.textContent = `Unexpected response (HTTP ${res.status}).`;
+      keyValidated = false;
+    } else {
+      keyDot.className = 'status-dot ok';
+      keyStatus.style.color = 'var(--teal-deep)';
+      keyStatus.textContent = 'Key works — ready to collect B-Rolls.';
+      keyValidated = true;
+    }
+  } catch(e){
+    keyDot.className = 'status-dot bad';
+    keyStatus.style.color = 'var(--coral)';
+    keyStatus.textContent = 'Network/CORS error reaching Pexels — make sure this page is served over http(s), not opened as a local file. (' + e.message + ')';
+    keyValidated = false;
+  }
+  validateBtn.disabled = false;
+  validateBtn.textContent = 'Submit';
+  checkRunReady();
+});
+
+// --- Search / download ---
+async function searchClip(query, quality, apiKey){
+  const url = `https://api.pexels.com/videos/search?query=${encodeURIComponent(query)}&per_page=5&orientation=landscape`;
+  const res = await fetch(url, { headers: { Authorization: apiKey } });
+  if(!res.ok){
+    if(res.status === 429) throw new Error('Rate limited — wait a moment');
+    throw new Error('HTTP ' + res.status);
+  }
+  const data = await res.json();
+  const video = data.videos && data.videos[0];
+  if(!video) return null;
+  const files = video.video_files || [];
+  let chosen = files.find(f => f.quality === quality);
+  if(!chosen && files.length) chosen = files.reduce((a,b) => (b.width||0) > (a.width||0) ? b : a);
+  return chosen ? { link: chosen.link, thumb: video.image } : null;
+}
+
+function log(msg, cls){
+  const el = document.getElementById('log');
+  el.classList.add('show');
+  const line = document.createElement('div');
+  if(cls) line.className = cls;
+  line.textContent = msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setStep(stepName, state){
+  const el = document.querySelector(`.step4[data-step="${stepName}"]`);
+  if(!el) return;
+  el.classList.remove('active','done');
+  if(state) el.classList.add(state);
+}
+
+let fetchedClips = [];
+
+runBtn.addEventListener('click', async () => {
+  const apiKey = apiKeyInput.value.trim();
+  const quality = document.getElementById('quality').value;
+  const per = parseInt(document.getElementById('sentencesPer').value, 10);
+  const scriptText = document.getElementById('script').value;
+  const sentences = splitSentences(scriptText);
+
+  if(!sentences.length) { log('Add a script first.', 'err'); return; }
+
+  runBtn.disabled = true;
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('log').classList.remove('show');
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('downloadRow').style.display = 'none';
+  fetchedClips = [];
+
+  const processPanel = document.getElementById('processPanel');
+  processPanel.classList.add('show');
+  ['split','keywords','fetch','zip'].forEach(s => setStep(s, null));
+  document.getElementById('progressFill').style.width = '0%';
+
+  setStep('split', 'active');
+  await new Promise(r => setTimeout(r, 300));
+  const groups = [];
+  for(let i = 0; i < sentences.length; i += per){
+    groups.push(sentences.slice(i, i + per).join(' '));
+  }
+  setStep('split', 'done');
+
+  setStep('keywords', 'active');
+  const queries = groups.map(g => buildQuery(g, selectedNiche));
+  await new Promise(r => setTimeout(r, 300));
+  setStep('keywords', 'done');
+
+  setStep('fetch', 'active');
+  document.getElementById('processDesc').textContent = `${groups.length} segments · ${selectedNiche.name}`;
+  log(`Found ${groups.length} segments. Fetching B-Roll...`);
+
+  for(let i = 0; i < queries.length; i++){
+    const sceneNum = String(i+1).padStart(2,'0');
+    const query = queries[i];
+    log(`[${sceneNum}] ${query}`);
+    try {
+      const result = await searchClip(query, quality, apiKey);
+      if(!result){
+        log(`   no match`, 'err');
+        renderCard(sceneNum, query, null);
+      } else {
+        fetchedClips.push({ sceneNum, query, url: result.link });
+        log(`   matched`, 'ok');
+        renderCard(sceneNum, query, result.link);
+      }
+    } catch(e){
+      log(`   error: ${e.message}`, 'err');
+      renderCard(sceneNum, query, null);
+    }
+    document.getElementById('progressFill').style.width = Math.round(((i+1)/queries.length)*90) + '%';
+    await new Promise(r => setTimeout(r, 350));
+  }
+  setStep('fetch', 'done');
+
+  setStep('zip', 'active');
+  document.getElementById('progressFill').style.width = '100%';
+  await new Promise(r => setTimeout(r, 200));
+  setStep('zip', 'done');
+
+  log(`Done. ${fetchedClips.length}/${queries.length} clips ready.`, 'ok');
+  runBtn.disabled = false;
+  if(fetchedClips.length) document.getElementById('downloadRow').style.display = 'flex';
+});
+
+function renderCard(sceneNum, query, link){
+  const card = document.createElement('div');
+  card.className = 'card' + (link ? '' : ' failed');
+  card.innerHTML = `
+    ${link ? `<video src="${link}" muted loop preload="metadata" onmouseover="this.play()" onmouseout="this.pause()"></video>` : `<div style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;color:var(--coral);font-family:var(--mono);font-size:11px;">no match</div>`}
+    <div class="meta">
+      <div class="scene">SCENE ${sceneNum}</div>
+      <div class="query" title="${query}">${query}</div>
+      ${link ? `<a class="dl" href="${link}" download="scene_${sceneNum}.mp4">↓ download</a>` : ''}
+    </div>
+  `;
+  if(!document.querySelector('#results .grid')){
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    document.getElementById('results').appendChild(grid);
+  }
+  document.querySelector('#results .grid').appendChild(card);
+}
+
+document.getElementById('zipBtn').addEventListener('click', async () => {
+  const zipBtn = document.getElementById('zipBtn');
+  zipBtn.disabled = true;
+  zipBtn.textContent = 'zipping...';
+  const zip = new JSZip();
+  for(const clip of fetchedClips){
+    log(`Packing scene_${clip.sceneNum}.mp4 ...`);
+    const res = await fetch(clip.url);
+    const blob = await res.blob();
+    zip.file(`scene_${clip.sceneNum}.mp4`, blob);
+  }
+  const content = await zip.generateAsync({ type: 'blob' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(content);
+  const titleSlug = (document.getElementById('videoTitle').value.trim() || 'broll_pack').toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,40);
+  a.download = titleSlug + '.zip';
+  a.click();
+  zipBtn.textContent = '⬇ Download All (.zip)';
+  zipBtn.disabled = false;
+  log('Zip ready and downloaded.', 'ok');
+});
+</script>
+</body>
+</html>
